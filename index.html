@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 반 학급 포털 알림 설정</title>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      padding: 24px 16px;
+      text-align: center;
+    }
+    .card {
+      max-width: 440px;
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 18px;
+      padding: 28px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    h1 { font-size: 20px; margin-bottom: 10px; }
+    p { font-size: 14.5px; color: #475569; line-height: 1.5; margin-bottom: 18px; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔔 학급 포털 푸시 알림 연결</h1>
+    <p id="status">알림 권한을 확인하고 있습니다...</p>
+    <button id="perm-btn" style="display:none;" onclick="requestPush()">알림 허용하기</button>
+  </div>
+
+  <script>
+    const ONESIGNAL_APP_ID = "172cb951-c028-443c-841d-39f07ed4af65";
+    const PORTAL_URL = "YOUR_APPS_SCRIPT_EXEC_URL";
+
+    const params = new URLSearchParams(window.location.search);
+    const enabledTabs = (params.get("tabs") || "").split(",").filter(Boolean);
+
+    const ALL_TABS = [
+      "공지사항", "수행평가", "시험", "행사일정",
+      "시간표", "급식표", "1인1역", "청소 구역", "대의원회 내용"
+    ];
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
+      await OneSignal.init({
+        appId: ONESIGNAL_APP_ID,
+        notifyButton: { enable: false }
+      });
+
+      if (OneSignal.Notifications.permission) {
+        await syncTagsAndReturn(OneSignal);
+      } else {
+        document.getElementById("status").textContent =
+          "아래 버튼을 눌러 브라우저 알림을 허용하면 선택한 항목의 새 게시물 알림을 폰 상단에서 받을 수 있습니다.";
+        document.getElementById("perm-btn").style.display = "block";
+      }
+    });
+
+    async function requestPush() {
+      OneSignalDeferred.push(async function(OneSignal) {
+        await OneSignal.Notifications.requestPermission();
+        if (OneSignal.Notifications.permission) {
+          await syncTagsAndReturn(OneSignal);
+        } else {
+          document.getElementById("status").textContent =
+            "알림 권한이 차단되어 있습니다. 브라우저 설정에서 알림을 허용해 주세요.";
+        }
+      });
+    }
+
+    async function syncTagsAndReturn(OneSignal) {
+      document.getElementById("status").textContent = "선택한 알림 항목을 등록하는 중...";
+      const tags = {};
+      ALL_TABS.forEach(tab => {
+        tags["tab_" + tab] = enabledTabs.indexOf(tab) >= 0 ? "1" : "0";
+      });
+      await OneSignal.User.addTags(tags);
+      document.getElementById("status").textContent = "알림 설정이 완료되었습니다! 포털로 돌아갑니다...";
+      setTimeout(() => {
+        window.location.href = PORTAL_URL;
+      }, 900);
+    }
+  </script>
+</body>
+</html>

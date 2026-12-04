@@ -2,17 +2,29 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0" />
+
   <title>우리 반 학급 포털 알림 설정</title>
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+
+  <script
+    src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"
+    defer>
+  </script>
+
   <style>
+    * { box-sizing: border-box; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont,
+                   "Apple SD Gothic Neo", sans-serif;
       background: #f1f5f9;
       color: #1e293b;
       padding: 24px 16px;
       text-align: center;
+      margin: 0;
     }
+
     .card {
       max-width: 440px;
       margin: 40px auto;
@@ -21,92 +33,433 @@
       padding: 28px 20px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
-    h1 { font-size: 20px; margin-bottom: 10px; }
-    p { font-size: 14.5px; color: #475569; line-height: 1.5; margin-bottom: 18px; word-break: break-word; }
-    button {
+
+    h1 {
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+
+    p {
+      font-size: 14px;
+      color: #475569;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    button, .return-btn {
+      display: block;
       width: 100%;
       padding: 14px;
       border: none;
       border-radius: 12px;
-      background: #2563eb;
-      color: #fff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
+      margin-top: 12px;
+      text-decoration: none;
+    }
+
+    .primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .success { color: #15803d; }
+    .error { color: #dc2626; }
+
+    .info {
+      margin-top: 18px;
+      padding: 14px;
+      background: #f8fafc;
+      border-radius: 12px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+
+    .info strong { color: #334155; }
+
+    .info span {
+      color: #475569;
+    }
+
+    .notice {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 16px;
     }
   </style>
 </head>
+
 <body>
+
   <div class="card">
+
     <h1>🔔 학급 포털 푸시 알림 연결</h1>
-    <p id="status">알림 권한을 확인하고 있습니다...</p>
-    <button id="perm-btn" style="display:none;" onclick="requestPush()">알림 허용하기</button>
+
+    <p id="status">
+      알림 등록 상태를 확인하고 있습니다...
+    </p>
+
+    <button
+      id="perm-btn"
+      class="primary"
+      style="display:none;"
+      onclick="requestPush()">
+      휴대폰 알림 켜기
+    </button>
+
+    <button
+      id="check-btn"
+      class="secondary"
+      onclick="refreshStatus()">
+      알림 상태 새로 확인
+    </button>
+
+    <div class="info">
+      <div>
+        <strong>브라우저 권한:</strong>
+        <span id="permission-state">확인 중</span>
+      </div>
+
+      <div>
+        <strong>구독 상태:</strong>
+        <span id="subscription-state">확인 중</span>
+      </div>
+
+      <div>
+        <strong>구독 ID:</strong>
+        <span id="subscription-id">확인 중</span>
+      </div>
+
+      <div>
+        <strong>푸시 토큰:</strong>
+        <span id="push-token">확인 중</span>
+      </div>
+
+      <div>
+        <strong>optedIn:</strong>
+        <span id="opted-in">확인 중</span>
+      </div>
+    </div>
+
+    <a
+      class="return-btn secondary"
+      href="https://script.google.com/a/macros/g.cnees.kr/s/AKfycbwIm29m7-9T2nqTmpzjy6s6uBHRBvvfGsL_vNREFKW1W82G-Nmjo2LTU-mZ-Cff946l/exec">
+      학급 포털로 돌아가기
+    </a>
+
+    <p class="notice">
+      알림 등록 후 자동으로 이동하지 않습니다.
+      위 버튼을 눌러 학급 포털로 돌아갈 수 있습니다.
+    </p>
+
   </div>
 
   <script>
-    const ONESIGNAL_APP_ID = "172cb951-c028-443c-841d-39f07ed4af65";
-    const PORTAL_URL = "https://script.google.com/a/macros/g.cnees.kr/s/AKfycbwIm29m7-9T2nqTmpzjy6s6uBHRBvvfGsL_vNREFKW1W82G-Nmjo2LTU-mZ-Cff946l/exec";
 
-    const params = new URLSearchParams(window.location.search);
-    const enabledTabs = (params.get("tabs") || "").split(",").filter(Boolean);
+    // =====================================
+    // 1. 기본 설정
+    // =====================================
 
-    const ALL_TABS = [
-      "공지사항", "수행평가", "시험", "행사일정",
-      "시간표", "급식표", "1인1역", "청소 구역", "대의원회 내용"
-    ];
+    const ONESIGNAL_APP_ID =
+      "172cb951-c028-443c-841d-39f07ed4af65";
 
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      try {
-        await OneSignal.init({
-          appId: ONESIGNAL_APP_ID,
-          serviceWorkerParam: { scope: "/class-push/" },
-          serviceWorkerPath: "/class-push/OneSignalSDKWorker.js",
-          notifyButton: { enable: false }
-        });
+    let sdk = null;
+    let isBusy = false;
 
-        if (OneSignal.Notifications.permission) {
-          await syncTagsAndReturn(OneSignal);
-        } else {
-          document.getElementById("status").textContent =
-            "아래 버튼을 눌러 브라우저 알림을 허용하면 선택한 항목의 새 게시물 알림을 폰 상단에서 받을 수 있습니다.";
-          document.getElementById("perm-btn").style.display = "block";
-        }
-      } catch (err) {
-        document.getElementById("status").textContent =
-          "초기화 오류가 발생했습니다: " + (err && err.message ? err.message : err);
+    const $ = id => document.getElementById(id);
+
+    function setStatus(message, type = "") {
+      $("status").textContent = message;
+      $("status").className = type;
+    }
+
+    function setButton(show, disabled = false) {
+      const btn = $("perm-btn");
+      btn.style.display = show ? "block" : "none";
+      btn.disabled = disabled;
+    }
+
+    function errorText(err) {
+      return err && err.message
+        ? err.message
+        : String(err);
+    }
+
+    function getSubscription() {
+      if (!sdk) return null;
+      return sdk.User.PushSubscription;
+    }
+
+    // =====================================
+    // 2. 실제 구독 상태 표시
+    // =====================================
+
+    function refreshStatus() {
+
+      if (!sdk) {
+        setStatus(
+          "알림 시스템을 초기화하고 있습니다."
+        );
+        return false;
       }
-    });
+
+      const sub = getSubscription();
+
+      const permission =
+        sdk.Notifications.permissionNative;
+
+      const granted =
+        sdk.Notifications.permission === true;
+
+      const id = sub.id;
+      const token = sub.token;
+      const optedIn = sub.optedIn === true;
+
+      $("permission-state").textContent =
+        permission || "확인 불가";
+
+      $("subscription-id").textContent =
+        id || "아직 생성되지 않음";
+
+      $("push-token").textContent =
+        token ? "생성됨" : "아직 생성되지 않음";
+
+      $("opted-in").textContent =
+        String(optedIn);
+
+      // 권한, ID, 토큰, 구독 상태를 모두 검사
+      const ready = Boolean(
+        granted && id && token && optedIn
+      );
+
+      if (ready) {
+        $("subscription-state").textContent =
+          "구독 준비 완료";
+
+        setStatus(
+          "✅ 휴대폰 알림 등록이 완료되었습니다!",
+          "success"
+        );
+
+        setButton(false);
+        return true;
+      }
+
+      if (permission === "denied") {
+        $("subscription-state").textContent =
+          "알림 권한 차단";
+
+        setStatus(
+          "알림이 차단되어 있습니다. " +
+          "브라우저 또는 기기 설정에서 " +
+          "이 사이트의 알림을 허용해 주세요.",
+          "error"
+        );
+
+        setButton(false);
+        return false;
+      }
+
+      if (!granted) {
+        $("subscription-state").textContent =
+          "알림 허용 필요";
+
+        setStatus(
+          "아래 버튼을 눌러 휴대폰 알림을 허용해 주세요."
+        );
+
+        setButton(true, isBusy);
+        return false;
+      }
+
+      $("subscription-state").textContent =
+        "구독 설정 필요";
+
+      setStatus(
+        "브라우저 알림 권한은 허용되어 있지만 " +
+        "푸시 구독이 완료되지 않았습니다. " +
+        "아래 버튼을 눌러 등록을 진행해 주세요."
+      );
+
+      setButton(true, isBusy);
+      return false;
+    }
+
+    // =====================================
+    // 3. 구독 상태 변경 감지
+    // =====================================
+
+    function registerSubscriptionListener() {
+
+      const sub = getSubscription();
+
+      sub.addEventListener("change", function() {
+        if (!isBusy) {
+          refreshStatus();
+        }
+      });
+    }
+
+    // =====================================
+    // 4. 알림 허용 및 구독 등록
+    // =====================================
 
     async function requestPush() {
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.Notifications.requestPermission();
-          if (OneSignal.Notifications.permission) {
-            await syncTagsAndReturn(OneSignal);
-          } else {
-            document.getElementById("status").textContent =
-              "알림 권한이 차단되어 있습니다. 브라우저 설정에서 알림을 허용해 주세요.";
-          }
-        } catch (err) {
-          document.getElementById("status").textContent =
-            "권한 요청 중 오류가 발생했습니다: " + (err && err.message ? err.message : err);
+
+      if (!sdk || isBusy) return;
+
+      isBusy = true;
+      setButton(true, true);
+
+      try {
+
+        setStatus(
+          "휴대폰 알림 등록을 진행하고 있습니다..."
+        );
+
+        // 알림 권한이 없다면 사용자가 직접 허용
+        if (!sdk.Notifications.permission) {
+
+          await sdk.Notifications.requestPermission();
+
         }
-      });
+
+        // 권한이 거부된 경우
+        if (!sdk.Notifications.permission) {
+
+          refreshStatus();
+          return;
+
+        }
+
+        // 알림 권한이 있어도 구독이 빠진 경우 복구
+        const sub = getSubscription();
+
+        if (!sub.optedIn || !sub.id || !sub.token) {
+          await sub.optIn();
+        }
+
+        // 구독 정보 반영 확인
+        let ready = false;
+
+        for (let i = 0; i < 10; i++) {
+
+          ready = refreshStatus();
+
+          if (ready) break;
+
+          await new Promise(resolve =>
+            setTimeout(resolve, 500)
+          );
+        }
+
+        if (!ready) {
+          setStatus(
+            "알림 권한은 확인되었지만 " +
+            "구독 정보가 아직 완성되지 않았습니다. " +
+            "잠시 후 '알림 상태 새로 확인'을 눌러 주세요.",
+            "error"
+          );
+        }
+
+      } catch (err) {
+
+        setStatus(
+          "알림 등록 오류: " + errorText(err),
+          "error"
+        );
+
+      } finally {
+
+        isBusy = false;
+
+        const sub = getSubscription();
+
+        if (
+          sub &&
+          sdk.Notifications.permission &&
+          sub.id &&
+          sub.token &&
+          sub.optedIn
+        ) {
+          refreshStatus();
+        } else {
+          const blocked =
+            sdk.Notifications.permissionNative === "denied";
+
+          setButton(!blocked, false);
+        }
+      }
     }
 
-    async function syncTagsAndReturn(OneSignal) {
-      document.getElementById("status").textContent = "선택한 알림 항목을 등록하는 중...";
-      const tags = {};
-      ALL_TABS.forEach(tab => {
-        tags["tab_" + tab] = enabledTabs.indexOf(tab) >= 0 ? "1" : "0";
-      });
-      await OneSignal.User.addTags(tags);
-      document.getElementById("status").textContent = "알림 설정이 완료되었습니다! 포털로 돌아갑니다...";
-      setTimeout(() => {
-        window.location.href = PORTAL_URL;
-      }, 900);
-    }
+    // =====================================
+    // 5. OneSignal 초기화
+    // =====================================
+
+    window.OneSignalDeferred =
+      window.OneSignalDeferred || [];
+
+    OneSignalDeferred.push(async function(OneSignal) {
+
+      try {
+
+        setStatus(
+          "알림 시스템을 연결하고 있습니다..."
+        );
+
+        await OneSignal.init({
+
+          appId: ONESIGNAL_APP_ID,
+
+          serviceWorkerParam: {
+            scope: "/class-push/"
+          },
+
+          serviceWorkerPath:
+            "/class-push/OneSignalSDKWorker.js",
+
+          notifyButton: {
+            enable: false
+          }
+
+        });
+
+        sdk = OneSignal;
+
+        registerSubscriptionListener();
+
+        refreshStatus();
+
+      } catch (err) {
+
+        setStatus(
+          "알림 시스템 초기화 오류: " +
+          errorText(err),
+          "error"
+        );
+
+        $("subscription-state").textContent =
+          "초기화 실패";
+
+        setButton(false);
+      }
+
+    });
+
   </script>
+
 </body>
 </html>

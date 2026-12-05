@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>알림 허용</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 480px;
+      margin: 24px auto;
+      background: #fff;
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    h1 { font-size: 20px; margin-bottom: 8px; }
+    p { font-size: 14px; color: #475569; margin-bottom: 16px; }
+    button {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { background: #94a3b8; }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      font-size: 13.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+</head>
+<body>
+  <div class="card">
+    <h1>🔔 알림 허용</h1>
+    <p>아래 버튼을 눌러 브라우저 알림 권한을 허용해 주세요.</p>
+    <button id="allow-btn" onclick="requestPushPermission()">알림 허용하기</button>
+    <div class="status" id="status">초기화 중...</div>
+  </div>
+
+  <script>
+    const ONESIGNAL_APP_ID = '172cb951-c028-443c-841d-39f07ed4af65';
+    const ALL_TABS = [
+      '공지사항', '수행평가', '시험', '행사일정',
+      '시간표', '급식표', '1인1역', '청소 구역', '대의원회 내용'
+    ];
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
+      const statusEl = document.getElementById('status');
+      const btnEl = document.getElementById('allow-btn');
+      try {
+        await OneSignal.init({
+          appId: ONESIGNAL_APP_ID,
+          serviceWorkerPath: '/class-push/OneSignalSDKWorker.js',
+          serviceWorkerParam: { scope: '/class-push/' }
+        });
+
+        await syncTags(OneSignal);
+
+        if (OneSignal.Notifications.permission) {
+          statusEl.textContent = '이미 알림이 허용되어 있습니다! 이 창을 닫고 포털로 돌아가세요.';
+          btnEl.textContent = '알림 허용 완료';
+          btnEl.disabled = true;
+        } else {
+          statusEl.textContent = '알림 허용하기 버튼을 눌러 주세요.';
+        }
+      } catch (err) {
+        statusEl.textContent = '초기화 오류: ' + (err && err.message ? err.message : String(err));
+      }
+    });
+
+    async function syncTags(OneSignal) {
+      try {
+        const raw = localStorage.getItem('classPortal_notiTabs');
+        const enabled = raw ? JSON.parse(raw) : [];
+        const tags = {};
+        ALL_TABS.forEach(t => {
+          tags['tab_' + t] = Array.isArray(enabled) && enabled.indexOf(t) >= 0 ? '1' : '0';
+        });
+        await OneSignal.User.addTags(tags);
+      } catch (e) {}
+    }
+
+    async function requestPushPermission() {
+      const statusEl = document.getElementById('status');
+      const btnEl = document.getElementById('allow-btn');
+      btnEl.disabled = true;
+      try {
+        window.OneSignalDeferred.push(async function(OneSignal) {
+          await OneSignal.Notifications.requestPermission();
+          await syncTags(OneSignal);
+          if (OneSignal.Notifications.permission) {
+            statusEl.textContent = '알림 허용이 완료되었습니다! 이 창을 닫고 포털로 돌아가세요.';
+            btnEl.textContent = '알림 허용 완료';
+          } else {
+            statusEl.textContent = '알림 권한이 허용되지 않았습니다. 브라우저 설정에서 알림을 확인해 주세요.';
+            btnEl.disabled = false;
+          }
+        });
+      } catch (err) {
+        statusEl.textContent = '권한 요청 오류: ' + (err && err.message ? err.message : String(err));
+        btnEl.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
